@@ -1,0 +1,237 @@
+#include <iostream>
+#include <fstream>
+#include <iomanip>
+#include <cstring>
+
+using namespace std;
+
+// Перелік спеціальностей
+enum Specialty { KN, INF, ME, FI, TN };
+
+// Об'єднання для третьої профільної оцінки
+union ThirdGrade
+{
+    int programming;      // для Комп'ютерних наук (KN)
+    int numericalMethods; // для Інформатики (INF)
+    int pedagogy;         // для інших спеціальностей (ME, FI, TN)
+};
+
+// Структура даних про студента
+struct Student
+{
+    char surname[50];
+    int course;
+    Specialty spec;
+    int physics;
+    int math;
+    ThirdGrade third;
+};
+
+// Прототипи функцій
+const char* GetSpecialtyName(Specialty spec);
+void CreateBIN(const char* fname);
+void PrintTableBIN(const char* fname);
+void CountSatisfactoryGrades(const char* fname, int& phys3, int& math3, int& prog3, int& num3, int& ped3);
+void PrintGoodPhysMathStudents(const char* fname);
+
+#ifndef UNIT_TESTING
+int main()
+{
+    char fname[100];
+    cout << "Enter binary file name: ";
+    cin.getline(fname, sizeof(fname));
+
+    CreateBIN(fname);
+    PrintTableBIN(fname);
+
+    int phys3 = 0, math3 = 0, prog3 = 0, num3 = 0, ped3 = 0;
+    CountSatisfactoryGrades(fname, phys3, math3, prog3, num3, ped3);
+
+    cout << "Count of '3' (satisfactory) grades by subject:" << endl;
+    cout << "  Physics:           " << phys3 << endl;
+    cout << "  Mathematics:       " << math3 << endl;
+    cout << "  Programming:       " << prog3 << endl;
+    cout << "  Numerical Methods: " << num3 << endl;
+    cout << "  Pedagogy:          " << ped3 << endl << endl;
+
+    PrintGoodPhysMathStudents(fname);
+
+    return 0;
+}
+#endif
+
+// Допоміжна функція для отримання текстової назви спеціальності
+const char* GetSpecialtyName(Specialty spec)
+{
+    switch (spec)
+    {
+    case KN:  return "Computer Science";
+    case INF: return "Informatics";
+    case ME:  return "Math & Economics";
+    case FI:  return "Physics & Inf.";
+    case TN:  return "Labor Training";
+    default:  return "Unknown";
+    }
+}
+
+// Функція створення бінарного файлу структур
+void CreateBIN(const char* fname)
+{
+    ofstream fout(fname, ios::binary);
+    if (!fout)
+    {
+        cerr << "Error opening file for writing!" << endl;
+        return;
+    }
+
+    int n;
+    cout << "Enter number of students: ";
+    cin >> n;
+
+    for (int i = 0; i < n; i++)
+    {
+        Student s;
+        int specChoice;
+
+        cout << "\nStudent #" << i + 1 << ":" << endl;
+        cout << "  Surname: ";
+        cin >> s.surname;
+
+        cout << "  Course (1-4): ";
+        cin >> s.course;
+
+        cout << "  Specialty (0 - Computer Science, 1 - Informatics, 2 - Math & Econ, 3 - Physics & Inf, 4 - Labor Training): ";
+        cin >> specChoice;
+        if (specChoice < 0 || specChoice > 4) specChoice = 0;
+        s.spec = (Specialty)specChoice;
+
+        cout << "  Physics grade: ";
+        cin >> s.physics;
+
+        cout << "  Mathematics grade: ";
+        cin >> s.math;
+
+        if (s.spec == KN)
+        {
+            cout << "  Programming grade: ";
+            cin >> s.third.programming;
+        }
+        else if (s.spec == INF)
+        {
+            cout << "  Numerical Methods grade: ";
+            cin >> s.third.numericalMethods;
+        }
+        else
+        {
+            cout << "  Pedagogy grade: ";
+            cin >> s.third.pedagogy;
+        }
+
+        fout.write((char*)&s, sizeof(Student));
+    }
+    cout << endl;
+}
+
+// Функція виведення вмісту файлу у вигляді таблиці з 9 клітинок
+void PrintTableBIN(const char* fname)
+{
+    ifstream fin(fname, ios::binary);
+    if (!fin)
+    {
+        cerr << "Error opening file for reading!" << endl;
+        return;
+    }
+
+    cout << "=========================================================================================================" << endl;
+    cout << "|                                      STUDENT PERFORMANCE TABLE                                        |" << endl;
+    cout << "=========================================================================================================" << endl;
+    cout << "| No | Surname        | Course | Specialty        | Phys | Math | Progr. | Num.Meth. | Pedagogy         |" << endl;
+    cout << "---------------------------------------------------------------------------------------------------------" << endl;
+
+    Student s;
+    int idx = 1;
+    while (fin.read((char*)&s, sizeof(Student)))
+    {
+        cout << "| " << setw(2) << idx++ << " "
+            << "| " << setw(14) << left << s.surname << right << " "
+            << "| " << setw(6) << s.course << " "
+            << "| " << setw(16) << left << GetSpecialtyName(s.spec) << right << " "
+            << "| " << setw(4) << s.physics << " "
+            << "| " << setw(4) << s.math << " ";
+
+        if (s.spec == KN)
+        {
+            cout << "| " << setw(6) << s.third.programming << " "
+                << "| " << setw(9) << "-" << " "
+                << "| " << setw(16) << "-" << " |" << endl;
+        }
+        else if (s.spec == INF)
+        {
+            cout << "| " << setw(6) << "-" << " "
+                << "| " << setw(9) << s.third.numericalMethods << " "
+                << "| " << setw(16) << "-" << " |" << endl;
+        }
+        else
+        {
+            cout << "| " << setw(6) << "-" << " "
+                << "| " << setw(9) << "-" << " "
+                << "| " << setw(16) << s.third.pedagogy << " |" << endl;
+        }
+    }
+    cout << "=========================================================================================================" << endl << endl;
+}
+
+// Завдання 11.1: обчислення кількості оцінок '3' з кожного предмету
+void CountSatisfactoryGrades(const char* fname, int& phys3, int& math3, int& prog3, int& num3, int& ped3)
+{
+    phys3 = math3 = prog3 = num3 = ped3 = 0;
+
+    ifstream fin(fname, ios::binary);
+    if (!fin)
+    {
+        cerr << "Error opening file for reading!" << endl;
+        return;
+    }
+
+    Student s;
+    while (fin.read((char*)&s, sizeof(Student)))
+    {
+        if (s.physics == 3) phys3++;
+        if (s.math == 3) math3++;
+
+        if (s.spec == KN && s.third.programming == 3)
+            prog3++;
+        else if (s.spec == INF && s.third.numericalMethods == 3)
+            num3++;
+        else if ((s.spec == ME || s.spec == FI || s.spec == TN) && s.third.pedagogy == 3)
+            ped3++;
+    }
+}
+
+// Завдання 11.2: виведення прізвищ студентів, які мають з фізики і математики оцінки 4 або 5
+void PrintGoodPhysMathStudents(const char* fname)
+{
+    ifstream fin(fname, ios::binary);
+    if (!fin)
+    {
+        cerr << "Error opening file for reading!" << endl;
+        return;
+    }
+
+    cout << "Students with grade '4' or '5' in both Physics and Mathematics:" << endl;
+    Student s;
+    bool found = false;
+    while (fin.read((char*)&s, sizeof(Student)))
+    {
+        if ((s.physics == 4 || s.physics == 5) && (s.math == 4 || s.math == 5))
+        {
+            cout << "  - " << s.surname << endl;
+            found = true;
+        }
+    }
+    if (!found)
+    {
+        cout << "  (None)" << endl;
+    }
+    cout << endl;
+}
